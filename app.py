@@ -15,29 +15,33 @@ eli5 = st.checkbox("Explain like I'm 5")
 
 if st.button("Analyze Code"):
 
+    if not code.strip():
+        st.warning("Please enter some code.")
+        st.stop()
+
     result = analyze_code(code)
 
-    #  Syntax error
     if result["status"] == "error":
         st.error(f"Syntax Error (Line {result['error']['line']}): {result['error']['message']}")
-
     else:
         st.success("No syntax errors")
 
-        #  Run rules
         issues = run_rules(result["tree"])
         st.subheader("Issues Found")
-        st.text(format_issues(issues))
+        st.code(format_issues(issues))
 
-        #  LLM Fix
-        fix = get_fix(code, issues)
+        try:
+            fix = get_fix(code, issues)
+        except Exception as e:
+            st.error(f"AI Error: {str(e)}")
+            st.stop()
+
+        fixed_code = fix.get("fixed_code", code)
+        explanation = fix.get("explanation", "No explanation available")
 
         st.subheader("Fixed Code")
-        st.code(fix["fixed_code"], language="python")
+        st.code(fixed_code, language="python")
 
-        explanation = fix["explanation"]
-
-        #  ELI5 Mode
         if eli5:
             explanation = simplify_explanation(explanation)
 

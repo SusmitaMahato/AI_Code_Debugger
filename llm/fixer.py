@@ -1,12 +1,26 @@
 import json
-from openai import OpenAI
+import google.generativeai as genai
+import os
+from dotenv import load_dotenv
 
-client = OpenAI(api_key="OPENAI_API_KEY")
+load_dotenv()
+
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+
+model = genai.GenerativeModel("gemini-1.5-flash")
 
 
 def get_fix(code, issues):
     prompt = f"""
-You are a senior Python engineer.
+You are a code debugger.
+
+Return response in this EXACT format:
+
+FIXED_CODE:
+<code here>
+
+EXPLANATION:
+<short explanation>
 
 Code:
 {code}
@@ -18,23 +32,28 @@ Tasks:
 1. Fix the code
 2. Explain what was wrong
 
-Return JSON:
+Return ONLY valid JSON in this format:
 {{
     "fixed_code": "...",
     "explanation": "..."
 }}
 """
 
-    response = client.chat.completions.create(
-        model="gpt-4.1-mini",
-        messages=[{"role": "user", "content": prompt}]
-    )
-
     try:
-        content = response.choices[0].message.content
-        return json.loads(content)
-    except:
+        response = model.generate_content(prompt)
+
+        content = response.text.strip()
+
+        # 🔥 IMPORTANT: Gemini sometimes adds extra text
+        # Try to extract JSON safely
+        start = content.find("{")
+        end = content.rfind("}") + 1
+        json_text = content[start:end]
+
+        return json.loads(json_text)
+
+    except Exception as e:
         return {
             "fixed_code": code,
-            "explanation": "Failed to parse response"
+            "explanation": f"Error: {str(e)}"
         }

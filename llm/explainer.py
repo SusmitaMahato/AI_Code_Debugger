@@ -1,14 +1,26 @@
-from openai import OpenAI
+import google.generativeai as genai
+import os
+from dotenv import load_dotenv
 
-client = OpenAI(api_key="OPENAI_API_KEY")
+load_dotenv()
+
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+
+model = genai.GenerativeModel("gemini-1.5-flash")
 
 
 def simplify_explanation(text):
-    prompt = f"Explain this in very simple terms (like I’m 5 years old):\n{text}"
+    prompt = f"""
+    You are a code debugger.
 
-    response = client.chat.completions.create(
-        model="gpt-4.1-mini",
-        messages=[{"role": "user", "content": prompt}]
-    )
+    1. Find the bug
+    2. Fix it
+    3. Explain briefly
 
-    return response.choices[0].message.content
+    Code:\n{text}"""
+
+    response = model.generate_content(prompt)
+
+    # print(response)
+    return response.text
+    
